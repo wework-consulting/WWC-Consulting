@@ -1,0 +1,148 @@
+/* 정부지원사업 공고 수집기
+   기업마당 지원사업정보 API와 K-Startup 사업공고 API(공공데이터포털)에서 접수 중·예정 공고를 받아
+   site/notices.json 하나로 정리합니다. GitHub Actions가 매일 아침 실행합니다.
+   - 인증키는 환경변수(BIZINFO_API_KEY, KSTARTUP_API_KEY)로만 받고, 파일이나 로그에 남기지 않습니다.
+   - 한쪽 API가 실패하면 그쪽은 어제 받은 공고를 그대로 유지합니다. 둘 다 실패하면 파일을 바꾸지 않고 실패로 끝냅니다.
+   - 응답 필드 이름이 바뀌어도 버티도록 후보 이름을 차례로 찾고, 실제로 받은 필드 이름을 meta에 기록합니다. */
+import { readFile, writeFile } from 'node:fs/promises';
+
+const OUT = process.env.NOTICES_OUT || 'site/notices.json';
+const BIZ_URL = process.env.BIZINFO_URL || 'https://www.bizinfo.go.kr/uss/rss/bizinfoApi.do';
+// K-Startup 공고 조회 주소: 공식 End Point는 kisedKstartupService02. 기능 경로 이름이 명세에 없어 후보를 차례로 시험하고, 맞은 주소를 meta에 남깁니다.
+const KS_BASE = process.env.KS_BASE || 'https://apis.data.go.kr/B552735/';
+const KS_URLS = process.env.KSTARTUP_URL ? [process.env.KSTARTUP_URL]
+  : ['kisedKstartupService02/getAnnouncementInformation02', 'kisedKstartupService02/getAnnouncementInformation01', 'kisedKstartupService02/getAnnouncementInformation', 'kisedKstartupService01/getAnnouncementInformation01'].map((x) => KS_BASE + x);
+const BIZGO_URL = process.env.BIZINFO_GO_URL || 'https://apis.data.go.kr/1421000/bizinfo';
+const dec = (k) => { k = (k || '').trim(); if (k.includes('%')) { try { return decodeURIComponent(k); } catch (e) { /* 그대로 사용 */ } } return k; };
+// 공공데이터포털 인증키 하나로 기업마당(중기부 공고 조회 서비스)과 K-Startup을 모두 받습니다. 기업마당 자체 키는 선택입니다.
+const GO_KEY = dec(process.env.DATA_GO_KR_KEY);
+const BIZ_KEY = (process.env.BIZINFO_API_KEY || '').trim();
+const KS_KEY = dec(process.env.KSTARTUP_API_KEY) || GO_KEY;
+
+const now = new Date(Date.now() + 9 * 3600e3); // 한국 시간
+const TODAY = now.toISOString().slice(0, 10);
+const SIDO = [['서울', '서울'], ['부산', '부산'], ['대구', '대구'], ['인천', '인천'], ['광주', '광주'], ['대전', '대전'], ['울산', '울산'], ['세종', '세종'],
+  ['경기', '경기'], ['강원', '강원'], ['충북', '충북'], ['충청북', '충북'], ['충남', '충남'], ['충청남', '충남'], ['전북', '전북'], ['전라북', '전북'],
+  ['전남', '전남'], ['전라남', '전남'], ['경북', '경북'], ['경상북', '경북'], ['경남', '경남'], ['경상남', '경남'], ['제주', '제주']];
+
+const hide = (s) => [BIZ_KEY, KS_KEY, GO_KEY, encodeURIComponent(GO_KEY || '\u0000'), encodeURIComponent(KS_KEY || '\u0000')].filter(Boolean).reduce((t, k) => t.split(k).join('***'), String(s));
+const pick = (o, names) => { for (const k of names) if (o[k] != null && String(o[k]).trim() !== '') return String(o[k]).trim(); return ''; };
+const clean = (s, n) => { const t = String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim(); return n && t.length > n ? t.slice(0, n - 1) + '…' : t; };
+const ymd = (s) => { const m = String(s || '').match(/(20\d{2})[-.\/년\s]*(\d{1,2})[-.\/월\s]*(\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };
+const allDates = (s) => [...String(s || '').matchAll(/(20\d{2})[-.\/]?(\d{2})[-.\/]?(\d{2})/g)].map((m) => `${m[1]}-${m[2]}-${m[3]}`);
+const regionsOf = (...txt) => { const t = txt.join(' '); if (/전국/.test(t)) return []; const r = new Set(); SIDO.forEach(([k, v]) => { if (t.includes(k)) r.add(v); }); return [...r]; };
+
+async function getJSON(url, tries = 3) {
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 30000);
+      const res = await fetch(url, { signal: ctl.signal, headers: { Accept: 'application/json' } });
+      clearTimeout(tm);
+      const text = await res.text();
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`);
+      try { return JSON.parse(text); } catch (e) { throw new Error('JSON 아님: ' + text.slice(0, 200)); }
+    } catch (e) { last = e; await new Promise((r) => setTimeout(r, 2000 * (i + 1))); }
+  }
+  throw new Error(hide(last && last.message || last));
+}
+
+/* 기업마당 */
+const asArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
+function goErr(js) { const h = js?.response?.header || js?.header; if (h && h.resultCode && !['00', '0', '000'].includes(String(h.resultCode))) return `${h.resultCode} ${h.resultMsg || ''}`; if (js?.resultCode && !['00', '0'].includes(String(js.resultCode)) && js.errMsg) return `${js.resultCode} ${js.errMsg}`; return ''; }
+async function fetchBizinfo(meta) {
+  const viaGo = !!GO_KEY || !BIZ_KEY;
+  if (!GO_KEY && !BIZ_KEY) throw new Error('DATA_GO_KR_KEY·BIZINFO_API_KEY 모두 없음');
+  meta.via = viaGo ? '공공데이터포털' : '기업마당';
+  const out = []; const UNIT = 100;
+  for (let page = 1; page <= 40; page++) {
+    const q = viaGo ? new URLSearchParams({ serviceKey: GO_KEY, dataType: 'json', pageNo: String(page), numOfRows: String(UNIT) })
+      : new URLSearchParams({ crtfcKey: BIZ_KEY, dataType: 'json', pageUnit: String(UNIT), pageIndex: String(page) });
+    const js = await getJSON(`${viaGo ? BIZGO_URL : BIZ_URL}?${q}`);
+    if (js.reqErr) throw new Error('기업마당 오류: ' + js.reqErr);
+    const e = goErr(js); if (e) throw new Error('공공데이터포털 오류: ' + e);
+    const body = js.response?.body || js.body || {};
+    const arr = asArr(js.jsonArray || body.items?.item || body.items || js.items || js.data || (Array.isArray(js) ? js : null));
+    if (page === 1) { meta.keys = arr[0] ? Object.keys(arr[0]) : []; meta.shape = Object.keys(js).slice(0, 6); meta.total = Number(body.totalCount ?? js.totalCount ?? arr[0]?.totCnt) || null; }
+    arr.forEach((o) => {
+      const period = pick(o, ['reqstBeginEndDe', 'reqstDt']);
+      const ds = allDates(period);
+      const tags = pick(o, ['hashtags']).split(/[,#]/).map((s) => s.trim()).filter(Boolean);
+      const org = pick(o, ['jrsdInsttNm']), exe = pick(o, ['excInsttNm']);
+      let url = pick(o, ['pblancUrl', 'link']); if (url.startsWith('/')) url = 'https://www.bizinfo.go.kr' + url;
+      out.push({ id: 'b-' + pick(o, ['pblancId', 'seq']), src: '기업마당', n: clean(pick(o, ['pblancNm', 'title']), 200), org, exe,
+        sum: clean(pick(o, ['bsnsSumryCn', 'description']), 180), field: pick(o, ['pldirSportRealmLclasCodeNm']), sub: pick(o, ['pldirSportRealmMlsfcCodeNm']),
+        target: clean(pick(o, ['trgetNm']), 80), reg: regionsOf(tags.join(' '), org, exe),
+        start: ds.length === 1 && /^\s*~|까지/.test(period) ? '' : ds[0] || '', end: ds[1] || (ds.length === 1 && /^\s*~|까지/.test(period) ? ds[0] : ''),
+        always: !ds.length || /상시|소진|수시/.test(period), period: clean(period, 60), url, tags: tags.slice(0, 12), posted: ymd(pick(o, ['creatPnttm'])) });
+    });
+    if (arr.length < UNIT || (meta.total && page * UNIT >= meta.total)) break;
+  }
+  return out;
+}
+
+/* K-Startup(공공데이터포털) */
+async function fetchKstartup(meta) {
+  if (!KS_KEY) throw new Error('KSTARTUP_API_KEY·DATA_GO_KR_KEY 모두 없음');
+  const out = []; const PER = 100;
+  const qs = (page) => { const q = new URLSearchParams({ serviceKey: KS_KEY, page: String(page), perPage: String(PER), returnType: 'json' }); q.set('cond[rcrt_prgs_yn::EQ]', 'Y'); return q; };
+  let url = null, firstErr = null, js = null;
+  for (const u of KS_URLS) {
+    try { js = await getJSON(`${u}?${qs(1)}`, 1); const e = goErr(js); if (e) throw new Error('공공데이터포털 오류: ' + e); url = u; break; }
+    catch (e) { firstErr = firstErr || e; if (/SERVICE_KEY|인증|30 |LIMITED|22 /.test(e.message)) throw e; }
+  }
+  if (!url) throw firstErr || new Error('K-Startup 주소를 찾지 못함');
+  meta.url = url.replace(KS_BASE, '');
+  for (let page = 1; page <= 30; page++) {
+    if (page > 1) { js = await getJSON(`${url}?${qs(page)}`); const e = goErr(js); if (e) throw new Error('공공데이터포털 오류: ' + e); }
+    const arr = asArr(js.data || js.response?.body?.items?.item || js.response?.body?.items);
+    if (page === 1) { meta.keys = arr[0] ? Object.keys(arr[0]) : []; meta.total = Number(js.totalCount ?? js.matchCount) || null; }
+    arr.forEach((o) => {
+      const reg = pick(o, ['supt_regin']);
+      out.push({ id: 'k-' + pick(o, ['pbanc_sn', 'biz_pbanc_sn', 'id']), src: 'K-Startup', n: clean(pick(o, ['biz_pbanc_nm', 'pbanc_nm', 'intg_pbanc_biz_nm']), 200),
+        org: pick(o, ['pbanc_ntrp_nm', 'sprv_inst', 'biz_prch_dprt_nm']), exe: pick(o, ['biz_prch_dprt_nm', 'pbanc_ntrp_nm']),
+        sum: clean(pick(o, ['pbanc_ctnt', 'biz_pbanc_ctnt']), 180), field: pick(o, ['supt_biz_clsfc']), sub: '',
+        target: clean(pick(o, ['aply_trgt_ctnt', 'aply_trgt']), 80), reg: regionsOf(reg), start: ymd(pick(o, ['pbanc_rcpt_bgng_dt'])), end: ymd(pick(o, ['pbanc_rcpt_end_dt'])),
+        always: false, period: '', url: pick(o, ['detl_pg_url', 'biz_aply_url', 'biz_gdnc_url']) || 'https://www.k-startup.go.kr',
+        tags: [], enyy: pick(o, ['biz_enyy']), ageT: pick(o, ['biz_trgt_age']), posted: '' });
+    });
+    if (arr.length < PER || (meta.total && page * PER >= meta.total)) break;
+  }
+  return out;
+}
+
+const keyOf = (n) => n.replace(/\[[^\]]*\]|\([^)]*\)|20\d{2}년?(도)?|\s|[「」『』"'·,.\-_:]/g, '').toLowerCase();
+
+async function main() {
+  let prev = { items: [] };
+  try { prev = JSON.parse(await readFile(OUT, 'utf8')); } catch (e) { /* 첫 실행 */ }
+  const meta = { 기업마당: { ok: false }, 'K-Startup': { ok: false } };
+  const jobs = [['기업마당', fetchBizinfo], ['K-Startup', fetchKstartup]];
+  const got = {};
+  for (const [name, fn] of jobs) {
+    try { got[name] = await fn(meta[name]); meta[name].ok = true; meta[name].count = got[name].length; }
+    catch (e) {
+      meta[name].error = hide(e.message || e);
+      got[name] = (prev.items || []).filter((x) => x.src === name);
+      meta[name].kept = got[name].length;
+      console.error(`[${name}] 실패 → 이전 공고 ${got[name].length}건 유지: ${meta[name].error}`);
+    }
+  }
+  if (!meta['기업마당'].ok && !meta['K-Startup'].ok) { console.error('두 API 모두 실패해 파일을 바꾸지 않습니다.'); process.exitCode = 1; return; }
+
+  // 접수 종료일이 지난 공고 제외, K-Startup을 먼저 두어 창업기간 정보가 있는 쪽을 남김
+  const seen = new Map(); const items = [];
+  for (const it of [...got['K-Startup'], ...got['기업마당']]) {
+    if (!it.n) continue;
+    if (it.end && it.end < TODAY) continue;
+    const k = keyOf(it.n);
+    if (seen.has(k)) { const o = seen.get(k); if (!o.also) o.also = it.src; if (!o.reg.length && it.reg.length) o.reg = it.reg; continue; }
+    seen.set(k, it); items.push(it);
+  }
+  items.sort((a, b) => (a.end || '9999') .localeCompare(b.end || '9999') || a.n.localeCompare(b.n, 'ko'));
+  const doc = { updated: new Date().toISOString(), today: TODAY, count: items.length, meta, items };
+  await writeFile(OUT, JSON.stringify(doc));
+  console.log(`완료: ${items.length}건 (기업마당 ${meta['기업마당'].count ?? '실패'}, K-Startup ${meta['K-Startup'].count ?? '실패'})`);
+  console.log('받은 필드:', JSON.stringify({ 기업마당: meta['기업마당'].keys, 'K-Startup': meta['K-Startup'].keys }));
+}
+main().catch((e) => { console.error(hide(e.stack || e)); process.exitCode = 1; });

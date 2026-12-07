@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>지원사업 찾기</title>
+<meta name="theme-color" content="#00463c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;700&family=Inter:wght@400;500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for a consultant across the table from a CEO: dense, exact, calm
+   IDEA a screening sheet: every program passes through the company's facts and lands in one of three piles
+   PICTURE the funnel in the green band: all programs, those whose requirements are met, those that match the CEO's concerns
+   COLOUR deep green field, white, lime-white on green, coral only for what fails
+   TYPE Inter Tight 700 for figures and titles, Inter + Noto Sans KR for text
+   LAYOUT laptop: green band with title and funnel, then form column beside the result list; phone: title, funnel, form, results */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1613);--ink:light-dark(#0f201b,#e6eee9);--mut:light-dark(#56665f,#9fb3ab);--rule:light-dark(#dde5e1,#21332d);--panel:light-dark(#f3f7f5,#111f1b);--g:#00463c;--lime:#e6f5c8;--coral:light-dark(#d9442f,#ff7b66);--fit:light-dark(#00664f,#7fdcb4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{word-break:keep-all;background:var(--bg);color:var(--ink);font:15.5px/1.55 Inter,'Noto Sans KR',system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:'Inter Tight','Noto Sans KR',sans-serif;letter-spacing:-.02em}
+a{color:var(--fit)}
+button,input,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--g);color:#fff;padding:clamp(22px,3.5vw,44px) max(4vw,16px) clamp(20px,3vw,34px)}
+.top .wrap{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:clamp(20px,4vw,56px);align-items:end}
+.top h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+.top p{margin:0;color:#cfe3dc;max-width:46ch}
+.who{margin-top:16px;font-size:15px;color:var(--lime)}
+.who b{color:#fff;font-weight:600}
+.funnel{display:grid;gap:10px}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) 4.2em;align-items:end;gap:12px}
+.fr .lb{display:block;font-size:14px;font-weight:600;color:var(--lime);margin-bottom:4px}
+.fr .bar{height:16px;border-radius:3px;background:rgba(230,245,200,.18);position:relative;overflow:hidden}
+.fr .bar i{position:absolute;inset:0 auto 0 0;background:var(--lime);border-radius:3px;transition:width .45s ease}
+.fr:nth-child(1) .bar i{background:rgba(230,245,200,.45)}
+.fr:nth-child(2) .bar i{background:rgba(230,245,200,.72)}
+.fr .num{font-size:30px;font-weight:700;text-align:right;line-height:1}
+@media(max-width:760px){.top .wrap{grid-template-columns:1fr}}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <a class="home" href="index.html"><img src="assets/logo-white.png" alt="위워크컨설팅" width="140" height="27"></a>
+      <h1>우리 회사 정부지원사업 찾기</h1>
+      <p>회사 정보를 넣으면 <span id="nMin">19</span>개 부처·청의 주요 지원사업 <span id="nTot">300</span>개와 신청 요건을 맞춰 보고, 관심 분야와 맞는 사업을 먼저 보여 드립니다. 입력한 정보는 이 기기 밖으로 나가지 않습니다.</p>
+      <button type="button" class="inst" id="install" hidden>바탕화면에 앱으로 설치</button>
+      <details class="howto" id="howto"><summary>바탕화면에 설치하는 방법</summary><p>크롬·엣지: 주소창 오른쪽의 설치 아이콘(모니터에 화살표) 또는 메뉴 ⋮ → '앱 설치'를 누르세요. 맥 사파리: 파일 → 'Dock에 추가'. 아이폰: 공유 → '홈 화면에 추가'. 설치하면 바탕화면·시작 메뉴에 아이콘이 생기고 인터넷이 끊겨도 열립니다.</p></details>
+      <div class="who" id="who">회사 정보를 입력하세요</div>
+    </div>
+    <div class="funnel" id="funnel" aria-label="걸러진 사업 수">
+      <div class="fr"><div><span class="lb">주요 지원사업</span><div class="bar"><i id="b0" style="width:100%"></i></div></div><div class="num" id="n0">0</div></div>
+      <div class="fr"><div><span class="lb">요건을 넘은 사업</span><div class="bar"><i id="b1" style="width:0"></i></div></div><div class="num" id="n1">0</div></div>
+      <div class="fr"><div><span class="lb">지금 권할 사업</span><div class="bar"><i id="b2" style="width:0"></i></div></div><div class="num" id="n2">0</div></div>
+    </div>
+  </div>
+</header>
+
+<style>
+.main{max-width:1240px;margin:0 auto;padding:24px max(4vw,16px) 48px;display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:900px){.main{grid-template-columns:1fr}}
+.form{background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:18px}
+@media(min-width:901px){.form{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
+.form h2{font-size:17px;margin:18px 0 10px}
+.form h2:first-child{margin-top:0}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label.f{display:block;font-size:13px;color:var(--mut);margin-bottom:10px}
+label.f input,label.f select{display:block;width:100%;margin-top:4px;font-size:16px;padding:9px 10px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);min-height:42px}
+label.f input:focus-visible,label.f select:focus-visible,button:focus-visible,.chip input:focus-visible+span{outline:2px solid var(--fit);outline-offset:1px}
+.hint{font-size:13px;margin-top:-4px;margin-bottom:10px;color:var(--mut)}
+.hint.bad{color:var(--coral)}
+.hint.ok{color:var(--fit)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{position:relative}
+.chip input{position:absolute;opacity:0}
+.chip span{display:inline-block;padding:7px 11px;border:1px solid var(--rule);border-radius:999px;font-size:14px;cursor:pointer;background:var(--bg);min-height:36px}
+.chip input:checked+span{background:var(--g);border-color:var(--g);color:#fff}
+.size{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);margin-bottom:8px}
+.size .num{font-size:22px;font-weight:700}
+.size small{color:var(--mut);font-size:13px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.btn{border:1px solid var(--g);background:var(--g);color:#fff;border-radius:4px;padding:9px 14px;min-height:42px;cursor:pointer;font-weight:600}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
+.btn:hover{filter:brightness(1.08)}
+.saved{margin-top:10px}
+</style>
+<main class="main">
+<form class="form" id="form" autocomplete="off">
+  <h2>기업 기본정보</h2>
+  <label class="f">기업명<input id="name" placeholder="예: ○○산업"></label>
+  <div class="row">
+    <label class="f">소재지<select id="region"></select></label>
+    <label class="f">설립(개업) 연월<input id="founded" type="month"></label>
+  </div>
+  <label class="f">사업자등록증의 업태·종목으로 찾기<input id="kw" type="search" placeholder="예: 금형, 도금, 소프트웨어 개발, 실내건축" autocomplete="off"></label>
+  <div class="sugg" id="sugg" role="listbox" aria-label="업종 제안"></div>
+  <div class="row">
+    <label class="f">업종(대분류)<select id="sec"></select></label>
+    <label class="f" id="subWrap">업종(중분류)<select id="sub"></select></label>
+  </div>
+  <div class="hint" id="rootHint" hidden>뿌리기술 업종일 수 있습니다. 뿌리기업 확인서가 있으면 아래 '뿌리기업'을 체크하세요.</div>
+  <div class="row">
+    <label class="f">상시근로자(명)<input id="emp" type="number" min="0" inputmode="numeric"></label>
+    <label class="f">최근 매출액(억원)<input id="rev" type="number" min="0" step="0.1" inputmode="decimal"></label>
+  </div>
+  <label class="f">전년도 수출액(만 달러, 없으면 0)<input id="exp" type="number" min="0" step="0.1" inputmode="decimal"></label>
+
+  <h2>기업 규모</h2>
+  <div class="size"><span class="num" id="tierOut">–</span><small id="tierNote">매출·업종을 넣으면 추정합니다</small></div>
+  <label class="f">규모를 알면 직접 지정(중소기업확인서 기준)<select id="tierSel">
+    <option value="">자동 추정 사용</option><option value="micro">소상공인</option><option value="small">소기업</option><option value="medium">중기업</option><option value="mid">중견기업</option>
+  </select></label>
+
+  <h2>보유 요건</h2>
+  <div class="chips" id="needs"></div>
+
+  <h2>관심 분야·계획</h2>
+  <div class="chips" id="ints"></div>
+
+  <div class="btns">
+    <button type="button" class="btn" id="save">이 기기에 저장</button>
+    <button type="button" class="btn ghost" id="sample">예시 회사</button>
+    <button type="button" class="btn ghost" id="reset">비우기</button>
+  </div>
+  <label class="f saved">저장한 회사<select id="savedSel"><option value="">불러올 회사 선택</option></select></label>
+  <div class="hint" id="saveHint">저장은 이 기기의 브라우저에만 남고, 어디에도 전송되지 않습니다.</div>
+</form>
+
+<style>
+.bar2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-bottom:2px solid var(--ink);padding-bottom:10px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{border:0;background:none;padding:8px 12px;min-height:42px;border-radius:4px;cursor:pointer;font-weight:600;color:var(--mut)}
+.tab[aria-pressed=true]{background:var(--g);color:#fff}
+.tab b{font-family:'Inter Tight',sans-serif;margin-left:4px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+.tools select,.tools input{font-size:16px;padding:8px 10px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);min-height:42px}
+.tools input{width:12em}
+.note{font-size:13px;color:var(--mut);margin:10px 0 4px}
+.list{margin:0;padding:0;list-style:none}
+.it{border-bottom:1px solid var(--rule);padding:14px 0;display:grid;grid-template-columns:4.2em minmax(0,1fr) minmax(0,13em);gap:14px;align-items:start}
+.sc{text-align:center}
+.sc .num{display:block;font-size:26px;font-weight:700;line-height:1}
+.sc em{display:inline-block;margin-top:5px;font-style:normal;font-size:12.5px;font-weight:600;padding:2px 7px;border-radius:3px;white-space:nowrap}
+.g-fit em{background:var(--fit);color:var(--bg)}
+.g-review em{border:1px solid var(--fit);color:var(--fit)}
+.g-no em{border:1px solid var(--coral);color:var(--coral)}
+.g-no .num{color:var(--coral)}
+.it h3{margin:0;font-size:16.5px;line-height:1.35}
+.it .meta{font-size:13px;color:var(--mut);margin:2px 0 6px}
+.it p{margin:0;font-size:14.5px}
+.amt{text-align:right;font-size:14px}
+.amt b{display:block;font-family:'Inter Tight','Noto Sans KR',sans-serif;font-size:15.5px}
+.amt span{color:var(--mut);font-size:13px}
+.it .meta .mn{font-weight:600;color:var(--ink);margin-right:4px}
+.basis{font-size:12.5px;color:var(--mut);margin:8px 0 0!important}
+.st27{display:inline-block;font-size:12px;font-weight:600;color:var(--g);background:var(--lime);border-radius:3px;padding:0 6px;margin-left:6px;vertical-align:2px}
+details{margin-top:8px;font-size:14px}
+summary{cursor:pointer;color:var(--fit);font-weight:600;min-height:32px;display:flex;align-items:center}
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:4px 18px;margin:6px 0 0;padding:0;list-style:none}
+.why li{padding-left:1.4em;text-indent:-1.4em}
+.why .o::before{content:'✓ ';color:var(--fit);font-weight:700}
+.why .u::before{content:'? ';color:var(--mut);font-weight:700}
+.why .gp::before{content:'△ ';color:var(--mut);font-weight:700}
+.why .x::before{content:'✕ ';color:var(--coral);font-weight:700}
+.empty{padding:28px 0;color:var(--mut)}
+.sugg{display:grid;gap:6px;margin:-4px 0 12px}
+.sugg:empty{display:none}
+.sg{display:flex;justify-content:space-between;gap:10px;text-align:left;width:100%;padding:9px 12px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);cursor:pointer;min-height:44px;font-size:14.5px}
+.sg:hover,.sg:focus-visible{border-color:var(--fit);outline:none}
+.sg small{color:var(--mut);white-space:nowrap}
+.sg em{font-style:normal;font-size:12px;font-weight:600;color:var(--g);background:var(--lime);border-radius:3px;padding:0 6px;margin-left:6px}
+.onboard{color:var(--ink)}
+.onboard b{display:block;font-size:20px;margin-bottom:8px}
+.onboard ol{margin:0 0 12px;padding-left:1.3em}
+.onboard p{color:var(--mut);margin:0 0 14px}
+@media(max-width:640px){.it{grid-template-columns:3.4em minmax(0,1fr)}.amt{grid-column:2;text-align:left}.amt b{display:inline;margin-right:8px}.tools input{width:100%}.tools{width:100%}}
+.foot{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 40px;font-size:13px;color:var(--mut)}
+.home img{display:block;height:27px;width:auto;margin-bottom:18px}
+.inst{margin-top:14px;min-height:42px;padding:0 16px;border-radius:4px;border:1px solid var(--lime);background:transparent;color:var(--lime);font-weight:600;cursor:pointer}
+.cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:18px 20px;margin-top:20px}
+.cta b{display:block;font-size:17px}
+.ctab{display:flex;flex-wrap:wrap;gap:8px}
+.howto{margin-top:12px;color:#cfe3dc;font-size:14px;max-width:46ch}
+.howto summary{color:var(--lime);min-height:32px}
+.howto p{margin:6px 0 0}.cta span{color:var(--mut);font-size:14px}
+.tab.live{margin-left:6px;border-left:1px solid var(--rule);border-radius:0 4px 4px 0;padding-left:14px}
+.tab.live[aria-pressed=true]{border-left-color:transparent;border-radius:4px}
+.tab .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e4572e;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 3px rgba(228,87,46,.18)}
+.mine{display:flex;align-items:center;gap:6px;font-size:14px;min-height:42px;cursor:pointer}
+.mine input{width:18px;height:18px;accent-color:var(--g)}
+.live-note{background:var(--panel);border:1px solid var(--rule);border-radius:4px;padding:8px 12px}
+.nt{grid-template-columns:4.2em minmax(0,1fr) minmax(0,10.5em)}
+@media(max-width:640px){.nt{grid-template-columns:3.6em minmax(0,1fr)}.nt .amt{grid-column:2;text-align:left}.nt .amt br{display:none}.nt .amt a{margin:4px 12px 0 0}}
+.dd{text-align:center;font-family:'Inter Tight','Noto Sans KR',sans-serif}
+.dd b{display:block;font-size:19px;line-height:1.1}
+.dd small{display:block;font-size:12px;color:var(--mut);margin-top:3px}
+.dd.hot b{color:#c2410c}
+.dd.wait b{color:var(--mut)}
+.nt h3 a{color:inherit;text-decoration:none}.nt h3 a:hover{text-decoration:underline}
+.nt.off{opacity:.55}
+.tg{display:flex;flex-wrap:wrap;gap:4px 10px;margin:6px 0 0;padding:0;list-style:none;font-size:13px}
+.tg .o::before{content:'✓ ';color:var(--fit);font-weight:700}
+.tg .x::before{content:'✕ ';color:var(--coral);font-weight:700}
+.nt .amt a{display:inline-block;margin-top:6px;font-size:13.5px;font-weight:600}
+.src{display:inline-block;font-size:11.5px;font-weight:600;border:1px solid var(--rule);border-radius:3px;padding:0 5px;margin-right:6px;color:var(--mut)}
+.copybox{width:100%;min-height:10em;margin-top:8px;font:13px/1.5 'Noto Sans KR',sans-serif;border:1px solid var(--rule);border-radius:4px;padding:8px;background:var(--panel);color:var(--ink)}
+</style>
+<section aria-label="매칭 결과">
+  <div class="bar2">
+    <div class="tabs" id="tabs">
+      <button type="button" class="tab" data-g="fit" aria-pressed="true">지금 권할 사업<b id="c-fit">0</b></button>
+      <button type="button" class="tab" data-g="review" aria-pressed="false">요건 확인 후<b id="c-review">0</b></button>
+      <button type="button" class="tab" data-g="no" aria-pressed="false">해당 없음<b id="c-no">0</b></button>
+      <button type="button" class="tab live" data-g="live" aria-pressed="false"><i class="dot" aria-hidden="true"></i>접수 중 공고<b id="c-live">–</b></button>
+    </div>
+    <div class="tools">
+      <select id="cat" aria-label="분류"></select>
+      <select id="min" aria-label="부처"></select>
+      <select id="lf" aria-label="공고 분야" hidden><option value="">전체 분야</option><option>금융</option><option>기술</option><option>인력</option><option>수출</option><option>내수</option><option>창업</option><option>경영</option><option>기타</option></select>
+      <label class="mine" id="mineWrap" hidden><input type="checkbox" id="mine" checked> 내 조건에 맞는 공고만</label>
+      <input id="q" type="search" placeholder="사업명·기관 검색" aria-label="검색">
+      <button type="button" class="btn ghost" id="copy">결과 복사</button>
+    </div>
+  </div>
+  <p class="note" id="sampleNote"></p>
+  <p class="note live-note" id="liveNote" hidden></p>
+  <p class="note" id="commonNote">모든 사업 공통으로 국세·지방세 체납, 휴·폐업, 금융 연체·신용관리정보가 있으면 제외되므로 따로 확인하세요.</p>
+  <textarea class="copybox" id="copyBox" hidden readonly aria-label="복사할 결과"></textarea>
+  <ul class="list" id="list"></ul>
+  <div class="cta" id="cta"><div><b>어떤 사업부터 준비할지 함께 정해 드립니다</b><span>결과를 바탕으로 신청 요건과 준비 순서를 점검하는 무료 진단입니다. 조건 없이 무료이며, 전화가 어려우시면 문자나 이메일로 회사명과 연락처를 남겨 주세요(weworkconsulting.kr@gmail.com).</span></div><div class="ctab"><a class="btn" href="tel:01033250584">전화 상담 010-3325-0584</a><a class="btn ghost" href="mailto:weworkconsulting.kr@gmail.com">이메일 문의</a></div></div>
+</section>
+</main>
+<footer class="foot">
+  <p>이 도구는 위워크컨설팅이 공개된 공고를 정리해 만든 참고 자료이며, 정부 공식 서비스가 아닙니다. 판단 결과는 신청 가능성을 보장하지 않으며, 금액·요건은 해당 공고문이 우선합니다. 데이터 기준일 2026.12.4.</p>
+  <p><b>담은 범위.</b> 중소기업이 많이 신청하는 주요 지원사업을 부처별로 골라 담았습니다. 정부 전체 공고(연 수천 건)는 기업마당(bizinfo.go.kr)에서, 창업 사업 전체는 K-Startup 창업지원사업 통합공고에서 확인할 수 있습니다.</p>
+  <p>자료: 「2026년도 중소벤처기업 지원사업」(중소벤처기업부, 2026.1), 2026년 중앙부처 및 지자체 창업지원사업 통합공고(2025.12.19), 2026년도 FTA 활용지원사업 등 통합공고(산업통상부), 고용노동부·한국장애인고용공단 2026년 지원금 공고, 과학기술정보통신부·지식재산처·기후에너지환경부·농림축산식품부·문화체육관광부·보건복지부 소관 기관 2026년 공고, 2027년 정부 예산(2026.12.2 국회 확정), 2027 스마트공장 통합공고, 세법(2026.12). 2027년 공고에서 금액·요건이 바뀔 수 있고, 기업 규모 추정은 2025년 개정 매출 기준을 근사한 값이므로 최종 판단은 공고문과 중소기업확인서로 합니다. 지방자치단체 사업은 시·도별 대표 자금만 담았고, 나머지는 기업마당(bizinfo.go.kr) 지역 필터로 확인합니다.</p>
+</footer>
+
+<script src="industry.js"></script>
+<script src="programs.js"></script>
+<script src="programs2.js"></script>
+<script src="programs3.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PROGS = window.PROGRAMS || [];
+const TODAY = new Date();
+
+const REGIONS = ['서울', '부산', '대구', '인천', '광주', '대전', '울산', '세종', '경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
+const CAPITAL = ['서울', '경기', '인천'];
+const SECS = [['A', '농업·임업·어업'], ['B', '광업'], ['C', '제조업'], ['D', '전기·가스·증기'], ['E', '수도·하수·폐기물·원료재생'], ['F', '건설업'], ['G', '도매·소매업'], ['H', '운수·창고업'], ['I', '숙박·음식점업'], ['J', '정보통신업'], ['K', '금융·보험업'], ['L', '부동산업'], ['M', '전문·과학·기술 서비스업'], ['N', '사업시설관리·사업지원·임대'], ['P', '교육서비스업'], ['Q', '보건·사회복지'], ['R', '예술·스포츠·여가'], ['S', '협회·수리·개인서비스']];
+const NEEDS = [['lab', '기업부설연구소·전담부서', 1], ['venture', '벤처기업', 1], ['innobiz', '이노비즈', 1], ['mainbiz', '메인비즈', 1], ['sf1', '스마트공장 중간1 이상', 1], ['root', '뿌리기업', 1], ['women', '여성기업', 0], ['disabled', '장애인기업', 0], ['social', '사회적경제기업', 0], ['youngCEO', '대표 만 39세 이하', 0]];
+const INTS = [['fund', '자금·대출'], ['guar', '보증·보험'], ['ai', 'AI·자동화'], ['sf', '스마트공장'], ['rnd', '기술개발'], ['hire', '채용·인건비'], ['senior', '정년연장·고령자'], ['parent', '육아휴직·출산'], ['edu', '교육·인력양성'], ['export', '수출·해외'], ['sales', '판로·공공조달'], ['cert', '인증 취득'], ['safety', '안전·위험성평가'], ['succ', '가업승계·세무'], ['esg', '탄소·ESG'], ['tprot', '기술보호'], ['ip', '특허·지식재산'], ['crisis', '경영위기·재기'], ['startup', '창업·초기성장'], ['consult', '경영 컨설팅']];
+const CATS = { fund: '자금·융자', guar: '보증·보험', rnd: '기술개발', ai: 'AI·스마트공장', hire: '인력·고용', sales: '판로·조달', export: '수출', startup: '창업', micro: '소상공인', tax: '세제', succ: '가업승계', cert: '인증·제도', consult: '컨설팅·애로', tprot: '기술보호', safety: '안전', esg: '탄소·ESG', crisis: '위기·재기', special: '여성·장애인', ip: '지식재산', sector: '업종 특화', region: '지역·지자체' };
+const TIER = { micro: '소상공인', small: '소기업', medium: '중기업', mid: '중견기업 이상' };
+const SMALL_LIM = { A: 80, B: 80, C: 120, D: 120, E: 80, F: 80, G: 60, H: 80, I: 15, J: 50, K: 80, L: 40, M: 40, N: 40, P: 15, Q: 15, R: 30, S: 15 };
+const MID_LIM = { A: 1000, B: 1000, C: 1200, D: 1200, E: 1000, F: 1000, G: 1000, H: 800, I: 400, J: 800, K: 400, L: 400, M: 600, N: 600, P: 400, Q: 600, R: 600, S: 600 };
+const SMALL_SUB = { C19: 140, C24: 140 }, MID_SUB = { C17: 1800, C24: 1800, C28: 1800, C14: 1500, C15: 1500, C32: 1500 };
+
+$('region').innerHTML = '<option value="">선택</option>' + REGIONS.map((r) => `<option>${r}</option>`).join('');
+$('sec').innerHTML = '<option value="">선택</option>' + SECS.map(([k, v]) => `<option value="${k}">${k} ${v}</option>`).join('');
+const MIDS = window.MIDS || [], KW = window.KW || [];
+function fillSub(sec) {
+  $('sub').innerHTML = '<option value="">선택(모르면 비워 두세요)</option>' + MIDS.filter((m) => m[2] === sec).map(([k, v]) => `<option value="${k}">${k.slice(1)} ${v}</option>`).join('');
+}
+fillSub('');
+$('needs').innerHTML = NEEDS.map(([k, v]) => `<label class="chip"><input type="checkbox" id="n-${k}" value="${k}"><span>${v}</span></label>`).join('');
+$('ints').innerHTML = INTS.map(([k, v]) => `<label class="chip"><input type="checkbox" id="i-${k}" value="${k}"><span>${v}</span></label>`).join('');
+$('cat').innerHTML = '<option value="">전체 분류</option>' + Object.entries(CATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+$('n0').textContent = PROGS.length; $('nTot').textContent = PROGS.length;
+const MINS = Object.entries(PROGS.reduce((a, p) => (a[p.m] = (a[p.m] || 0) + 1, a), {})).sort((a, b) => (a[0] === '지자체') - (b[0] === '지자체') || b[1] - a[1]);
+$('nMin').textContent = MINS.filter(([k]) => k !== '지자체').length;
+$('min').innerHTML = `<option value="">전체 부처·기관</option>` + MINS.map(([k, n]) => `<option value="${esc(k)}">${esc(k)} ${n}</option>`).join('');
+
+const num = (id) => { const v = $(id).value.trim(); return v === '' ? null : Number(v); };
+function read() {
+  const c = { name: $('name').value.trim(), region: $('region').value, sec: $('sec').value, sub: $('sub').value, founded: $('founded').value, emp: num('emp'), rev: num('rev'), exp: num('exp'), tierSel: $('tierSel').value };
+  c.needs = NEEDS.map(([k]) => k).filter((k) => $('n-' + k).checked);
+  c.ints = INTS.map(([k]) => k).filter((k) => $('i-' + k).checked);
+  return c;
+}
+function write(c) {
+  ['name', 'region', 'sec'].forEach((k) => { $(k).value = c[k] ?? ''; });
+  fillSub(c.sec || '');
+  ['sub', 'founded', 'tierSel'].forEach((k) => { $(k).value = c[k] ?? ''; });
+  ['emp', 'rev', 'exp'].forEach((k) => { $(k).value = c[k] ?? ''; });
+  NEEDS.forEach(([k]) => { $('n-' + k).checked = (c.needs || []).includes(k); });
+  INTS.forEach(([k]) => { $('i-' + k).checked = (c.ints || []).includes(k); });
+}
+
+function ageYears(f) {
+  if (!f) return null;
+  const [y, m] = f.split('-').map(Number);
+  return (TODAY.getFullYear() - y) + (TODAY.getMonth() + 1 - m) / 12;
+}
+function tierOf(c) {
+  if (c.tierSel) return { t: c.tierSel, note: '직접 지정' };
+  if (c.rev == null || !c.sec) return { t: null, note: '매출·업종을 넣으면 추정합니다' };
+  const sl = SMALL_SUB[c.sub] || SMALL_LIM[c.sec], ml = MID_SUB[c.sub] || MID_LIM[c.sec];
+  let t = c.rev > ml ? 'mid' : c.rev > sl ? 'medium' : 'small';
+  if (t === 'small' && c.emp != null && c.emp < ('BCFH'.includes(c.sec) ? 10 : 5)) t = 'micro';
+  const near = Math.abs(c.rev - sl) / sl < 0.15 || Math.abs(c.rev - ml) / ml < 0.15;
+  return { t, note: `추정 · 소기업 ${sl}억, 중기업 ${ml}억 기준${near ? ' · 경계 구간이라 확인서로 확인' : ''}`, near };
+}
+
+function judge(p, c, tier, age) {
+  const o = [], u = [], gp = [], x = [];
+  const isSec = c.sec;
+  if (tier.t) { (p.sz.includes(tier.t) ? o : x).push(p.sz.includes(tier.t) ? `${TIER[tier.t]} 대상` : `${TIER[tier.t]}은 대상 아님`); if (tier.near) u.push('규모 경계 구간'); }
+  else u.push('기업 규모');
+  if (p.ind || p.ex) {
+    if (!isSec) u.push('업종');
+    else if (p.ind && !p.ind.includes(c.sec)) x.push(`업종 제한(${p.ind.map((k) => SECS.find((s) => s[0] === k)?.[1]).join('·')})`);
+    else if (p.ex && p.ex.includes(c.sec)) x.push('제외 업종');
+    else o.push('업종 충족');
+  }
+  if (p.sub) {
+    const secs = [...new Set(p.sub.map((k) => k[0]))], nm = (k) => MIDS.find((m) => m[0] === k)?.[1] || k;
+    const label = `업종 특화(${p.sub.slice(0, 2).map(nm).join('·')}${p.sub.length > 2 ? ' 등' : ''})`;
+    if (!c.sec) u.push('업종');
+    else if (!secs.includes(c.sec)) x.push(label);
+    else if (!c.sub) u.push('세부 업종(중분류)');
+    else (p.sub.includes(c.sub) ? o.push('세부 업종 충족') : x.push(label));
+  }
+  if (p.dom) { if (c.sub && p.dom[1].includes(c.sub)) o.push(p.dom[0]); else u.push(p.dom[0] + ' 해당 여부'); }
+  const rng = (val, r, label, unit, fmt = (v) => v) => {
+    if (!r) return;
+    const [lo, hi] = r;
+    if (val == null) { u.push(label); return; }
+    if (lo != null && val < lo) x.push(`${label} ${fmt(lo)}${unit} 이상 필요`);
+    else if (hi != null && val > hi) x.push(`${label} ${fmt(hi)}${unit} 이하만`);
+    else {
+      o.push(`${label} 충족`);
+      if ((hi != null && hi > 0 && hi - val < Math.max(0.5, hi * 0.1)) || (lo != null && lo > 0 && val - lo < Math.max(0.5, lo * 0.1))) u.push(`${label} 기준에 근접`);
+    }
+  };
+  rng(age, p.age, '업력', '년', (v) => v);
+  rng(c.emp, p.emp, '상시근로자', '명');
+  rng(c.rev, p.rev, '매출', '억원');
+  rng(c.exp, p.exp, '전년 수출', '만 달러');
+  if (p.reg) {
+    if (!c.region) u.push('소재지');
+    else if (p.reg === 'nonCap') (CAPITAL.includes(c.region) ? x.push('비수도권 기업만') : o.push('비수도권 소재'));
+    else (p.reg.includes(c.region) ? o.push(`${c.region} 소재`) : x.push(`${p.reg.join('·')} 기업만`));
+  }
+  (p.need || []).forEach((k) => {
+    const [, label, acq] = NEEDS.find((n) => n[0] === k);
+    if (c.needs.includes(k)) o.push(label + ' 보유');
+    else (acq ? gp : x).push(acq ? `${label} 필요(취득 시 가능)` : `${label}만 대상`);
+  });
+  if (p.any) {
+    const hit = p.any.find((k) => c.needs.includes(k));
+    const names = p.any.map((k) => NEEDS.find((n) => n[0] === k)[1]).join('·');
+    hit ? o.push(names + ' 중 보유') : gp.push(`${names} 중 하나 필요`);
+  }
+  if (p.id === 'a-physical' && c.needs.includes('root')) o.push('뿌리 위험공정 트랙(최대 20억원) 해당 가능');
+  const prim = c.ints.includes(p.tags[0]);
+  const ov = p.tags.slice(1).filter((t) => c.ints.includes(t)).length;
+  if (prim) o.push(`관심 분야(${INTS.find((i) => i[0] === p.tags[0])[1]}) 일치`);
+  else if (ov) o.push('관심 분야 일부 일치');
+  const targeted = ['ind', 'age', 'emp', 'rev', 'exp', 'reg', 'need', 'any'].filter((k) => p[k]).length + (p.sz.length < 3 ? 1 : 0);
+  const noInt = !c.ints.length;
+  let g = x.length ? 'no' : (gp.length || u.length >= 2 || !(prim || noInt)) ? 'review' : 'fit';
+  let s = x.length ? Math.max(0, 20 - 5 * x.length)
+    : 62 + (prim ? 22 : 0) + Math.min(8, 4 * ov) + (noInt ? 12 : 0) + Math.min(8, 2 * targeted) + (p.st === '2027' ? 4 : 0) - (p.chk.some((t) => t.includes('공고 전')) ? 6 : 0) + (o.some((t) => t.startsWith('뿌리')) ? 4 : 0) - 10 * u.length - 15 * gp.length;
+  s = Math.max(0, Math.min(100, Math.round(s)));
+  return { p, g, s, o, u, gp, x, ov };
+}
+
+let view = 'fit', last = [];
+let blank = false, isSample = false;
+const DRAFT = 'wwc-match-draft';
+const ONBOARD = `<li class="empty onboard"><b>회사 정보를 넣으면 결과가 바로 나옵니다</b>
+  <ol><li>업종·소재지·설립 연월을 고릅니다.</li><li>상시근로자 수와 최근 매출액을 넣습니다.</li><li>관심 분야를 고르면 맞는 사업이 위로 올라옵니다.</li></ol>
+  <p>입력한 정보는 이 기기 안에서만 계산되고 어디에도 전송되지 않습니다.</p>
+  <button type="button" class="btn ghost" data-act="sample">예시 회사로 먼저 보기</button></li>`;
+function run() {
+  const c = read();
+  $('subWrap').hidden = !c.sec;
+  blank = !c.sec && !c.region && !c.founded && c.emp == null && c.rev == null;
+  try { if (blank) localStorage.removeItem(DRAFT); else if (!isSample) localStorage.setItem(DRAFT, JSON.stringify(c)); } catch (e) {}
+  if (blank) {
+    $('tierOut').textContent = '–'; $('tierNote').textContent = '매출·업종을 넣으면 추정합니다';
+    $('who').textContent = '회사 정보를 입력하면 결과가 바로 나옵니다';
+    ['fit', 'review', 'no'].forEach((k) => { $('c-' + k).textContent = '–'; });
+    $('n1').textContent = '–'; $('n2').textContent = '–'; $('b1').style.width = '0'; $('b2').style.width = '0';
+    last = []; liveCount(); render(); return;
+  }
+  if (!isSample) $('sampleNote').textContent = c.ints.length ? '' : '관심 분야를 고르시면 지금 권할 사업이 더 좁혀집니다.';
+  const tier = tierOf(c), age = ageYears(c.founded);
+  $('tierOut').textContent = tier.t ? TIER[tier.t] : '–'; $('tierNote').textContent = tier.note;
+  const bits = [];
+  if (tier.t) bits.push(TIER[tier.t]);
+  if (age != null) bits.push(`업력 ${Math.floor(age)}년`);
+  if (c.region) bits.push(c.region);
+  if (c.sub) bits.push(MIDS.find((m) => m[0] === c.sub)?.[1] || ''); else if (c.sec) bits.push(SECS.find((s) => s[0] === c.sec)[1]);
+  $('who').innerHTML = c.name ? `<b>${esc(c.name)}</b>  ${esc(bits.join(', '))}` : esc(bits.join(', ') || '회사 정보를 입력하세요');
+  last = PROGS.map((p) => judge(p, c, tier, age)).sort((a, b) => b.s - a.s || a.p.n.localeCompare(b.p.n, 'ko'));
+  const cnt = { fit: 0, review: 0, no: 0 }; last.forEach((r) => cnt[r.g]++);
+  ['fit', 'review', 'no'].forEach((k) => { $('c-' + k).textContent = cnt[k]; });
+  const T = PROGS.length || 1;
+  $('n1').textContent = cnt.fit + cnt.review; $('n2').textContent = cnt.fit; liveCount();
+  $('b1').style.width = ((cnt.fit + cnt.review) / T * 100) + '%'; $('b2').style.width = (cnt.fit / T * 100) + '%';
+  render();
+}
+function render() {
+  const live = view === 'live';
+  ['cat', 'min'].forEach((k) => { $(k).hidden = live; }); $('lf').hidden = !live; $('mineWrap').hidden = !live || blank;
+  $('liveNote').hidden = !live; $('commonNote').hidden = live; $('sampleNote').hidden = live;
+  $('q').placeholder = live ? '공고명·기관 검색' : '사업명·기관 검색';
+  if (live) { renderLive(); return; }
+  if (blank) { $('list').innerHTML = ONBOARD; return; }
+  const cat = $('cat').value, mn = $('min').value, q = $('q').value.trim();
+  const rows = last.filter((r) => r.g === view && (!cat || r.p.c === cat) && (!mn || r.p.m === mn) && (!q || (r.p.n + r.p.o + r.p.m + r.p.s).includes(q)));
+  const L = { fit: '권장', review: '확인', no: '해당 없음' };
+  $('list').innerHTML = rows.length ? rows.map((r) => {
+    const p = r.p;
+    const why = [...r.o.map((t) => `<li class="o">${esc(t)}</li>`), ...r.x.map((t) => `<li class="x">${esc(t)}</li>`), ...r.gp.map((t) => `<li class="gp">${esc(t)}</li>`), ...r.u.map((t) => `<li class="u">${esc(t)} 확인 필요</li>`), ...p.chk.map((t) => `<li class="u">${esc(t)}</li>`)].join('');
+    return `<li class="it g-${r.g}"><div class="sc"><span class="num">${r.s}</span><em>${L[r.g]}</em></div>
+      <div><h3>${esc(p.n)}${p.st === '2027' ? '<span class="st27">2027</span>' : ''}</h3><div class="meta">${p.o.startsWith(p.m) ? `<b class="mn">${esc(p.m)}</b>${esc(p.o.slice(p.m.length))}` : `<b class="mn">${esc(p.m)}</b> ${esc(p.o)}`}, ${esc(CATS[p.c] || '')}</div><p>${esc(p.s)}</p>
+      <details><summary>판단 근거와 확인할 점</summary><ul class="why">${why}</ul><p class="basis">근거: ${esc(p.b)} · ${esc(window.CHECKED || '')} 확인. 금액·일정은 다음 해 공고에서 바뀔 수 있습니다.</p><p style="margin-top:8px"><a href="${esc(p.u)}" target="_blank" rel="noopener">신청처 열기</a></p></details></div>
+      <div class="amt"><b>${esc(p.a)}</b><span>${esc(p.t)}</span></div></li>`;
+  }).join('') : `<li class="empty">${view === 'fit' ? '조건에 맞는 사업이 없습니다. 관심 분야를 넓히거나 "요건 확인 후" 탭을 보세요.' : '해당하는 사업이 없습니다.'}</li>`;
+}
+
+/* ───── 접수 중 공고(기업마당·K-Startup, 매일 아침 갱신) ───── */
+let NOTICES = null, noticeErr = false;
+const FIELD_INT = { 금융: ['fund', 'guar'], 기술: ['rnd', 'ai', 'sf', 'ip', 'cert', 'tprot'], 인력: ['hire', 'edu', 'senior', 'parent'], 수출: ['export'], 내수: ['sales'], 창업: ['startup'], 경영: ['consult', 'esg', 'safety', 'succ', 'crisis', 'cert'] };
+const INT_RE = { fund: /융자|자금|대출|보증|이차보전|금융/, guar: /보증|보험/, ai: /AI|인공지능|디지털|데이터|DX|AX|클라우드|스마트공장|자동화/i, sf: /스마트공장|스마트 공장|자동화|제조혁신|로봇/, rnd: /R&D|기술개발|연구개발|실증|시제품/i,
+  hire: /채용|고용|일자리|인력|장려금|인건비/, senior: /고령|정년|중장년|신중년/, parent: /육아|출산|일·?가정|유연근무/, edu: /교육|훈련|아카데미|역량강화/, export: /수출|해외|글로벌|전시회|바이어/,
+  sales: /판로|공공구매|조달|마케팅|입점|홍보|판매/, cert: /인증/, safety: /안전|산재|위험성평가|중대재해/, succ: /승계|상속/, esg: /탄소|ESG|에너지|환경|녹색|친환경/i, tprot: /기술보호|기술유출|보안|영업비밀/,
+  crisis: /경영안정|긴급|재기|재도전|피해|위기/, startup: /창업|스타트업/, consult: /컨설팅|진단|멘토링|자문/, ip: /특허|지식재산|상표|디자인권|IP/ };
+const SECTOR = [[/관광|숙박|여행업/, ['I55', 'I56', 'N75', 'R90', 'R91'], '관광'], [/농식품|식품|HACCP|외식/, ['A01', 'A03', 'C10', 'C11', 'G46', 'G47', 'I56'], '식품'], [/수산|어업|해양/, ['A03', 'C10', 'C31', 'H50', 'G46'], '해양수산'],
+  [/화장품|뷰티/, ['C20', 'G46', 'G47', 'S96'], '화장품'], [/의료기기|제약|바이오헬스|의약/, ['C21', 'C27', 'M70'], '바이오·의료'], [/콘텐츠|게임|웹툰|애니메이션|음악|영상/, ['J58', 'J59', 'J60', 'J63', 'R90', 'M73'], '콘텐츠'],
+  [/뿌리기업|뿌리산업|주조|금형|소성가공|열처리|표면처리/, ['C24', 'C25', 'C29'], '뿌리'], [/스마트공장|스마트 공장|제조기업|제조 중소기업|제조업|공정개선/, ['C'], '제조'], [/건설|건축/, ['F41', 'F42'], '건설'], [/패션|섬유|봉제/, ['C13', 'C14', 'C15'], '섬유·패션'], [/농업인|농가|임업|산림/, ['A01', 'A02'], '농림']];
+const dday = (d) => Math.round((new Date(d + 'T00:00:00+09:00') - new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00+09:00')) / 864e5);
+const mmdd = (d) => d ? `${+d.slice(5, 7)}.${+d.slice(8, 10)}` : '';
+function liveJudge(it, c, tier, age, personal) {
+  const o = [], x = []; let s = 0;
+  const txt = `${it.n} ${it.sum} ${it.target} ${(it.tags || []).join(' ')}`;
+  if (personal) {
+    if (it.reg && it.reg.length) {
+      if (!c.region) o.push(`${it.reg.slice(0, 2).join('·')} 지역 공고`);
+      else if (it.reg.includes(c.region)) { o.push(`${c.region} 지역 공고`); s += 12; }
+      else x.push(`${it.reg.slice(0, 2).join('·')} 기업 대상`);
+    }
+    const yrs = [...String(it.enyy || '').matchAll(/(\d+)\s*년\s*미만/g)].map((m) => +m[1]);
+    const preOnly = (/예비/.test(it.enyy || '') && !yrs.length && !/전체/.test(it.enyy || '')) || /예비창업(자|패키지)/.test(it.n);
+    if (age != null && preOnly) x.push('예비창업자 대상');
+    else if (age != null && yrs.length && !/전체/.test(it.enyy)) {
+      const B = [1, 2, 3, 5, 7, 10], cut = B.find((n) => age < n);
+      const ok = cut ? yrs.includes(cut) : false, lo = Math.min(...yrs.map((n) => B[B.indexOf(n) - 1] || 0)), hi = Math.max(...yrs);
+      ok ? o.push('창업 기간 충족') : x.push(lo > 0 ? `창업 ${lo}~${hi}년 기업 대상` : `창업 ${hi}년 미만 대상`);
+    }
+    if (tier && tier !== 'micro' && /소상공인|소공인/.test(it.n + ' ' + it.target) && !/중소기업|중소·중견/.test(it.target + ' ' + it.n)) x.push('소상공인 대상');
+    const sec = SECTOR.find(([re]) => re.test(it.n));
+    if (sec && (c.sub || c.sec)) {
+      const ok = c.sub ? sec[1].some((k) => c.sub.startsWith(k)) : sec[1].some((k) => k[0] === c.sec);
+      ok ? (o.push(`${sec[2]} 업종 공고`), s += 10) : x.push(`${sec[2]} 업종 대상`);
+    }
+    const hit = c.ints.filter((k) => INT_RE[k]?.test(txt) || (FIELD_INT[it.field] || []).includes(k) && INT_RE[k]?.test(it.n + ' ' + it.sum));
+    const hit2 = c.ints.filter((k) => !hit.includes(k) && (FIELD_INT[it.field] || []).includes(k));
+    if (hit.length) { s += 25 + 8 * Math.min(2, hit.length - 1); o.push('관심 분야: ' + hit.map((k) => INTS.find((i) => i[0] === k)[1]).slice(0, 2).join('·')); }
+    else if (hit2.length) s += 8;
+  }
+  const d = it.end ? dday(it.end) : null;
+  return { it, o, x, s, d, wait: it.start && dday(it.start) > 0 };
+}
+function liveRows() {
+  if (!NOTICES) return [];
+  const c = read(), tier = tierOf(c).t, age = ageYears(c.founded), personal = !blank;
+  return NOTICES.items.map((it) => liveJudge(it, c, tier, age, personal))
+    .filter((r) => !(r.it.end && r.d < 0))
+    .sort((a, b) => (personal && c.ints.length ? b.s - a.s : 0) || (a.it.always - b.it.always) || ((a.it.end || '9999').localeCompare(b.it.end || '9999')));
+}
+function liveCount() {
+  if (!NOTICES) { $('c-live').textContent = noticeErr ? '!' : '–'; return; }
+  if (!NOTICES.updated || !NOTICES.items.length) { $('c-live').textContent = '–'; return; }
+  $('c-live').textContent = blank ? NOTICES.items.length : liveRows().filter((r) => !r.x.length).length;
+}
+function renderLive() {
+  if (!NOTICES) {
+    $('liveNote').textContent = noticeErr ? '공고 목록을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.' : '공고 목록을 불러오는 중입니다.';
+    $('list').innerHTML = `<li class="empty">${noticeErr ? '인터넷에 연결되면 기업마당·K-Startup의 접수 중 공고를 보여 드립니다.' : '불러오는 중…'}</li>`; return;
+  }
+  if (!NOTICES.updated || !NOTICES.items.length) {
+    $('liveNote').textContent = '공고 자동 연동을 준비하고 있습니다.';
+    $('list').innerHTML = '<li class="empty">곧 기업마당·K-Startup의 접수 중 공고가 매일 아침 자동으로 들어옵니다. 그동안은 「지금 권할 사업」 탭을 이용해 주세요.</li>'; return;
+  }
+  const up = new Date(NOTICES.updated), upTxt = `${up.getMonth() + 1}.${up.getDate()} ${String(up.getHours()).padStart(2, '0')}:${String(up.getMinutes()).padStart(2, '0')}`;
+  const lf = $('lf').value, q = $('q').value.trim(), mine = $('mine').checked && !blank;
+  const all = liveRows();
+  const rows = all.filter((r) => (!lf || r.it.field === lf) && (!q || (r.it.n + r.it.org + r.it.exe + r.it.sum).includes(q)) && (!mine || !r.x.length));
+  const fit = all.filter((r) => !r.x.length).length;
+  $('liveNote').textContent = `기업마당·K-Startup 공개 데이터, ${upTxt} 갱신. 접수 중·예정 ${all.length}건${blank ? '' : ` 중 회사 조건과 맞는 공고 ${fit}건`}. 신청 자격은 판정하지 않으니 공고문 원문으로 확인하세요.`;
+  const shown = rows.slice(0, 200);
+  $('list').innerHTML = shown.length ? shown.map((r) => {
+    const it = r.it;
+    const dd = it.always ? '<div class="dd"><b>상시</b><small>예산 소진 시</small></div>'
+      : r.wait ? `<div class="dd wait"><b>예정</b><small>${mmdd(it.start)} 접수</small></div>`
+      : r.d != null ? `<div class="dd${r.d <= 7 ? ' hot' : ''}"><b>${r.d === 0 ? '오늘' : 'D-' + r.d}</b><small>${mmdd(it.end)} 마감</small></div>` : '<div class="dd"><b>–</b></div>';
+    const tg = [...r.o.map((t) => `<li class="o">${esc(t)}</li>`), ...r.x.map((t) => `<li class="x">${esc(t)}</li>`)].join('');
+    const org = [it.org, it.exe && it.exe !== it.org ? it.exe : ''].filter(Boolean).join(' · ');
+    return `<li class="it nt${r.x.length ? ' off' : ''}">${dd}
+      <div><h3><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.n)}</a></h3><div class="meta"><span class="src">${esc(it.src)}</span>${esc(org)}${it.field ? ', ' + esc(it.field) : ''}</div>${it.sum ? `<p>${esc(it.sum)}</p>` : ''}${tg ? `<ul class="tg">${tg}</ul>` : ''}</div>
+      <div class="amt"><span>${it.always ? esc(it.period || '상시 접수') : `${mmdd(it.start)} ~ ${mmdd(it.end)}`}</span><br><a href="${esc(it.url)}" target="_blank" rel="noopener">공고 보기</a><br><a href="#cta">요건 점검 문의</a></div></li>`;
+  }).join('') + (rows.length > shown.length ? `<li class="empty">마감이 늦은 공고 ${rows.length - shown.length}건은 검색이나 분야 필터로 좁혀 보세요.</li>` : '')
+    : `<li class="empty">${mine ? '조건에 맞는 공고가 없습니다. "내 조건에 맞는 공고만"을 끄면 전체를 볼 수 있습니다.' : '해당하는 공고가 없습니다.'}</li>`;
+}
+fetch('notices.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : Promise.reject(r.status))
+  .then((js) => { NOTICES = js && Array.isArray(js.items) ? js : { items: [] }; liveCount(); if (view === 'live') render(); })
+  .catch(() => { noticeErr = true; liveCount(); if (view === 'live') render(); });
+
+const KEY = 'wwc-match-companies';
+const loadSaved = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } };
+function refreshSaved() {
+  const s = loadSaved();
+  $('savedSel').innerHTML = '<option value="">불러올 회사 선택</option>' + s.map((c, i) => `<option value="${i}">${esc(c.name || '이름 없음')}</option>`).join('');
+}
+$('save').addEventListener('click', () => {
+  const c = read();
+  if (!c.name) { $('saveHint').textContent = '기업명을 넣어야 저장할 수 있습니다.'; return; }
+  try {
+    const s = loadSaved().filter((x) => x.name !== c.name); s.unshift(c);
+    localStorage.setItem(KEY, JSON.stringify(s.slice(0, 30)));
+    $('saveHint').textContent = `${c.name} 저장됨. 이 브라우저에만 남습니다.`; refreshSaved();
+  } catch (e) { $('saveHint').textContent = '이 화면에서는 저장할 수 없습니다.'; }
+});
+$('savedSel').addEventListener('change', (e) => { const s = loadSaved()[e.target.value]; if (s) { isSample = false; write(s); $('sampleNote').textContent = ''; run(); } });
+
+const SAMPLE = { name: '대성정밀', region: '경기', sec: 'C', sub: 'C25', founded: '2012-03', emp: 32, rev: 87, exp: 45, tierSel: '', needs: ['lab'], ints: ['ai', 'sf', 'hire', 'safety', 'fund'] };
+const showSample = () => { isSample = true; write(SAMPLE); $('sampleNote').textContent = '예시 회사(대성정밀)는 화면 설명용 가상 기업입니다. 내 회사 정보로 바꾸시려면 "비우기"를 누르세요.'; run(); };
+$('sample').addEventListener('click', showSample);
+$('list').addEventListener('click', (e) => { if (e.target.closest('[data-act=sample]')) showSample(); });
+$('reset').addEventListener('click', () => { isSample = false; write({}); $('sampleNote').textContent = ''; run(); });
+
+$('tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('.tab'); if (!b) return;
+  view = b.dataset.g; document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-pressed', t === b)); render();
+});
+$('cat').addEventListener('change', render);
+$('min').addEventListener('change', render);
+$('lf').addEventListener('change', render);
+$('mine').addEventListener('change', render);
+$('q').addEventListener('input', render);
+let tm; $('form').addEventListener('input', () => { if (isSample) { isSample = false; $('sampleNote').textContent = ''; } clearTimeout(tm); tm = setTimeout(run, 120); });
+$('form').addEventListener('submit', (e) => e.preventDefault());
+
+$('copy').addEventListener('click', async () => {
+  const c = read();
+  if (view === 'live') {
+    const rows = liveRows().filter((r) => !r.x.length).slice(0, 40);
+    const txt = [`[${c.name || '회사'}] 지금 접수 중인 정부지원사업 공고 (${TODAY.getFullYear()}.${TODAY.getMonth() + 1}.${TODAY.getDate()}, 위워크컨설팅 지원사업 찾기)`, '',
+      ...rows.map((r) => `· ${r.it.n} — ${r.it.org || r.it.src} / ${r.it.always ? '상시' : (r.it.start ? r.it.start.slice(5).replace('-', '.') : '') + '~' + (r.it.end ? r.it.end.slice(5).replace('-', '.') : '')}\n   ${r.it.url}`),
+      '', '※ 기업마당·K-Startup 공개 데이터 기준이며, 신청 자격은 공고문으로 확인해야 합니다.', '요건 점검 상담: 위워크컨설팅 010-3325-0584'].join('\n');
+    try { await navigator.clipboard.writeText(txt); $('copy').textContent = '복사됨'; setTimeout(() => { $('copy').textContent = '결과 복사'; }, 1800); $('copyBox').hidden = true; }
+    catch (e) { $('copyBox').hidden = false; $('copyBox').value = txt; $('copyBox').focus(); $('copyBox').select(); }
+    return;
+  }
+  const pick = last.filter((r) => r.g !== 'no').slice(0, 40);
+  const L = { fit: '권장', review: '확인' };
+  const txt = [`[${c.name || '회사'}] 정부지원사업 검토 결과 (${TODAY.getFullYear()}.${TODAY.getMonth() + 1}.${TODAY.getDate()}, 위워크컨설팅 지원사업 찾기)`, '',
+    ...pick.map((r) => `· [${L[r.g]}] ${r.p.n} — ${r.p.a} / ${r.p.t} / ${r.p.m}·${r.p.o}` + ([...r.gp, ...r.u.map((t) => t + ' 확인'), ...r.p.chk].length ? `\n   확인: ${[...r.gp, ...r.u.map((t) => t + ' 확인'), ...r.p.chk].join('; ')}` : '')),
+    '', '※ 2026년 공고 기준이며 2027년 공고로 금액·요건이 바뀔 수 있습니다.', '무료 진단 상담: 위워크컨설팅 010-3325-0584'].join('\n');
+  try { await navigator.clipboard.writeText(txt); $('copy').textContent = '복사됨'; setTimeout(() => { $('copy').textContent = '결과 복사'; }, 1800); $('copyBox').hidden = true; }
+  catch (e) { $('copyBox').hidden = false; $('copyBox').value = txt; $('copyBox').focus(); $('copyBox').select(); }
+});
+
+let deferred = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; $('install').hidden = false; });
+if (window.matchMedia('(display-mode: standalone)').matches) $('howto').hidden = true;
+$('install').addEventListener('click', async () => { if (!deferred) return; deferred.prompt(); try { await deferred.userChoice; } catch (e) {} deferred = null; $('install').hidden = true; });
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+const norm = (t) => String(t || '').toLowerCase().replace(/\s+/g, '');
+function suggest(q) {
+  const toks = [norm(q), ...String(q || '').split(/[,/·;\n]+|\s{2,}/).map(norm)].filter((t) => t.length >= 1);
+  const by = {};
+  KW.forEach(([kw, code, root]) => {
+    const k = norm(kw); let sc = 0;
+    toks.forEach((t) => { if (t.includes(k)) sc = Math.max(sc, k.length * 2 + 1); else if (t.length >= 2 && k.startsWith(t)) sc = Math.max(sc, t.length); });
+    if (!sc) return;
+    const e = by[code] || (by[code] = { code, sc: 0, kws: [], root: false });
+    e.sc = Math.max(e.sc, sc); if (!e.kws.includes(kw)) e.kws.push(kw); if (root) e.root = true;
+  });
+  return Object.values(by).sort((a, b) => b.sc - a.sc).slice(0, 6);
+}
+function showSugg() {
+  const q = $('kw').value.trim();
+  if (!q) { $('sugg').innerHTML = ''; return; }
+  const list = suggest(q);
+  $('sugg').innerHTML = list.length ? list.map((e) => {
+    const m = MIDS.find((x) => x[0] === e.code), sec = m ? m[2] : e.code;
+    const name = m ? m[1] : SECS.find((x) => x[0] === sec)[1] + '(중분류는 아래에서 선택)';
+    return `<button type="button" class="sg" data-code="${esc(e.code)}" data-root="${e.root ? 1 : 0}"><span>${esc(name)}${e.root ? '<em>뿌리기술</em>' : ''}</span><small>${esc(e.kws.slice(0, 2).join(', '))}</small></button>`;
+  }).join('') : '<p class="hint">맞는 업종을 찾지 못했습니다. 다른 단어로 찾거나 아래에서 직접 고르세요.</p>';
+}
+$('kw').addEventListener('input', (e) => { e.stopPropagation(); showSugg(); });
+$('sugg').addEventListener('click', (e) => {
+  const b = e.target.closest('.sg'); if (!b) return;
+  const code = b.dataset.code, m = MIDS.find((x) => x[0] === code);
+  const sec = m ? m[2] : code;
+  $('sec').value = sec; fillSub(sec); $('sub').value = m ? code : '';
+  $('rootHint').hidden = b.dataset.root !== '1';
+  $('sugg').innerHTML = '';
+  if (isSample) { isSample = false; $('sampleNote').textContent = ''; }
+  run();
+});
+$('sec').addEventListener('change', () => { fillSub($('sec').value); });
+refreshSaved();
+let draft = null; try { draft = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch (e) {}
+write(draft || {});
+run();
+}
+</script>
+</body>
+</html>
