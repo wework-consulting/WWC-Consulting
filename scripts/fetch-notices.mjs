@@ -12,7 +12,10 @@ const BIZ_URL = process.env.BIZINFO_URL || 'https://www.bizinfo.go.kr/uss/rss/bi
 const KS_BASE = process.env.KS_BASE || 'https://apis.data.go.kr/B552735/';
 const KS_URLS = process.env.KSTARTUP_URL ? [process.env.KSTARTUP_URL]
   : ['kisedKstartupService02/getAnnouncementInformation02', 'kisedKstartupService02/getAnnouncementInformation01', 'kisedKstartupService02/getAnnouncementInformation', 'kisedKstartupService01/getAnnouncementInformation01'].map((x) => KS_BASE + x);
-const BIZGO_URL = process.env.BIZINFO_GO_URL || 'https://apis.data.go.kr/1421000/bizinfo';
+// 기업마당(공공데이터포털) 공고 조회: End Point는 /1421000/bizinfo. 기능 경로가 명세 본문에 없어 후보를 차례로 시험하고, 맞은 경로를 meta에 남깁니다.
+const BIZGO_BASE = 'https://apis.data.go.kr/1421000/bizinfo';
+const BIZGO_URLS = process.env.BIZINFO_GO_URL ? [process.env.BIZINFO_GO_URL]
+  : ['/bizinfoApi', '/getBizinfoList', '/getBizinfo', '/getBizinfoApi', '/getPblancList', '/getSportBizList', '/getBizList', '/getList', '/list', ''].map((x) => BIZGO_BASE + x);
 const dec = (k) => { k = (k || '').trim(); if (k.includes('%')) { try { return decodeURIComponent(k); } catch (e) { /* 그대로 사용 */ } } return k; };
 // 공공데이터포털 인증키 하나로 기업마당(중기부 공고 조회 서비스)과 K-Startup을 모두 받습니다. 기업마당 자체 키는 선택입니다.
 const GO_KEY = dec(process.env.DATA_GO_KR_KEY);
@@ -25,9 +28,25 @@ const SIDO = [['서울', '서울'], ['부산', '부산'], ['대구', '대구'], 
   ['경기', '경기'], ['강원', '강원'], ['충북', '충북'], ['충청북', '충북'], ['충남', '충남'], ['충청남', '충남'], ['전북', '전북'], ['전라북', '전북'],
   ['전남', '전남'], ['전라남', '전남'], ['경북', '경북'], ['경상북', '경북'], ['경남', '경남'], ['경상남', '경남'], ['제주', '제주']];
 
+const CITY = { 강원: '춘천|원주|강릉|동해|태백|속초|삼척|홍천|횡성|평창|정선|철원|화천|양구|인제|고성군|양양|영월', 충북: '청주|충주|제천|보은|옥천|영동|증평|진천|괴산|음성|단양',
+  충남: '천안|공주|보령|아산|서산|논산|계룡|당진|금산|부여|서천|청양|홍성|예산|태안', 전북: '전주|군산|익산|정읍|남원|김제|완주|진안|무주|장수|임실|순창|고창|부안',
+  전남: '목포|여수|순천|나주|광양|담양|곡성|구례|고흥|보성|화순|장흥|강진|해남|영암|무안|함평|영광|장성|완도|진도|신안', 경북: '포항|경주|김천|안동|구미|영주|영천|상주|문경|경산|의성|청송|영양|영덕|청도|고령|성주|칠곡|예천|봉화|울진|울릉',
+  경남: '창원|진주|통영|사천|김해|밀양|거제|양산|의령|함안|창녕|남해|하동|산청|함양|거창|합천', 경기: '수원|성남|고양|용인|부천|안산|안양|남양주|화성|평택|의정부|시흥|파주|김포|광명|군포|하남|오산|이천|안성|의왕|양평|여주|과천|구리|포천|동두천|가평|연천|판교|광교',
+  제주: '서귀포', 울산: '울주' };
+const CITY_RE = Object.entries(CITY).map(([k, v]) => [new RegExp(`(${v})(시|군|구)?`), k]);
+const cityRegion = (t) => { const r = new Set(); CITY_RE.forEach(([re, k]) => { if (re.test(t)) r.add(k); }); return [...r]; };
+const pickReg = (...tries) => { for (const t of tries) { if (!t) continue; const r = typeof t === 'function' ? t() : t; if (r && r.length) return r; } return []; };
+// K-Startup 지역: 지원지역 값 → 시·군이 운영하는 기관(예: 춘천시○○센터) → 기관명의 시·도 → 지역 값이 비었을 때만 공고명의 시·도
+const ksRegion = (regStr, org, title) => {
+  const byOrg = Object.entries(CITY).filter(([, v]) => new RegExp(`(${v})(시|군)`).test(org)).map(([k]) => k);
+  if (regStr && !/전국/.test(regStr)) { const r = regionsOf(regStr); if (r.length) return r; }
+  if (byOrg.length) return byOrg;
+  const sido = regionsOf(org); if (sido.length) return sido;
+  return regStr ? [] : regionsOf(title);
+};
 const hide = (s) => [BIZ_KEY, KS_KEY, GO_KEY, encodeURIComponent(GO_KEY || '\u0000'), encodeURIComponent(KS_KEY || '\u0000')].filter(Boolean).reduce((t, k) => t.split(k).join('***'), String(s));
 const pick = (o, names) => { for (const k of names) if (o[k] != null && String(o[k]).trim() !== '') return String(o[k]).trim(); return ''; };
-const clean = (s, n) => { const t = String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim(); return n && t.length > n ? t.slice(0, n - 1) + '…' : t; };
+const clean = (s, n) => { const t = String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi, (m, n) => String.fromCharCode(parseInt(n, 16))).replace(/\s+/g, ' ').trim(); return n && t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const ymd = (s) => { const m = String(s || '').match(/(20\d{2})[-.\/년\s]*(\d{1,2})[-.\/월\s]*(\d{1,2})/); return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : ''; };
 const allDates = (s) => [...String(s || '').matchAll(/(20\d{2})[-.\/]?(\d{2})[-.\/]?(\d{2})/g)].map((m) => `${m[1]}-${m[2]}-${m[3]}`);
 const regionsOf = (...txt) => { const t = txt.join(' '); if (/전국/.test(t)) return []; const r = new Set(); SIDO.forEach(([k, v]) => { if (t.includes(k)) r.add(v); }); return [...r]; };
@@ -55,10 +74,21 @@ async function fetchBizinfo(meta) {
   if (!GO_KEY && !BIZ_KEY) throw new Error('DATA_GO_KR_KEY·BIZINFO_API_KEY 모두 없음');
   meta.via = viaGo ? '공공데이터포털' : '기업마당';
   const out = []; const UNIT = 100;
+  const qs = (page) => (viaGo ? new URLSearchParams({ serviceKey: GO_KEY, dataType: 'json', pageNo: String(page), numOfRows: String(UNIT) })
+    : new URLSearchParams({ crtfcKey: BIZ_KEY, dataType: 'json', pageUnit: String(UNIT), pageIndex: String(page) }));
+  let url = viaGo ? null : BIZ_URL, first = null;
+  if (viaGo) {
+    const tried = [];
+    for (const u of BIZGO_URLS) {
+      try { const js = await getJSON(`${u}?${qs(1)}`, 1); const e = goErr(js); if (e) throw new Error(e); url = u; first = js; break; }
+      catch (e) { tried.push(`${u.replace(BIZGO_BASE, '') || '(기본)'}: ${hide(e.message).slice(0, 60)}`); if (/SERVICE_KEY|SERVICE_ACCESS|PERMISSION|LIMITED/.test(e.message)) throw e; }
+    }
+    meta.tried = tried;
+    if (!url) throw new Error('기업마당 공고 조회 경로를 찾지 못함');
+    meta.url = url.replace(BIZGO_BASE, '/1421000/bizinfo');
+  }
   for (let page = 1; page <= 40; page++) {
-    const q = viaGo ? new URLSearchParams({ serviceKey: GO_KEY, dataType: 'json', pageNo: String(page), numOfRows: String(UNIT) })
-      : new URLSearchParams({ crtfcKey: BIZ_KEY, dataType: 'json', pageUnit: String(UNIT), pageIndex: String(page) });
-    const js = await getJSON(`${viaGo ? BIZGO_URL : BIZ_URL}?${q}`);
+    const js = page === 1 && first ? first : await getJSON(`${url}?${qs(page)}`);
     if (js.reqErr) throw new Error('기업마당 오류: ' + js.reqErr);
     const e = goErr(js); if (e) throw new Error('공공데이터포털 오류: ' + e);
     const body = js.response?.body || js.body || {};
@@ -72,7 +102,7 @@ async function fetchBizinfo(meta) {
       let url = pick(o, ['pblancUrl', 'link']); if (url.startsWith('/')) url = 'https://www.bizinfo.go.kr' + url;
       out.push({ id: 'b-' + pick(o, ['pblancId', 'seq']), src: '기업마당', n: clean(pick(o, ['pblancNm', 'title']), 200), org, exe,
         sum: clean(pick(o, ['bsnsSumryCn', 'description']), 180), field: pick(o, ['pldirSportRealmLclasCodeNm']), sub: pick(o, ['pldirSportRealmMlsfcCodeNm']),
-        target: clean(pick(o, ['trgetNm']), 80), reg: regionsOf(tags.join(' '), org, exe),
+        target: clean(pick(o, ['trgetNm']), 80), reg: pickReg(regionsOf(tags.join(' '), org, exe), () => cityRegion(`${org} ${exe}`)),
         start: ds.length === 1 && /^\s*~|까지/.test(period) ? '' : ds[0] || '', end: ds[1] || (ds.length === 1 && /^\s*~|까지/.test(period) ? ds[0] : ''),
         always: !ds.length || /상시|소진|수시/.test(period), period: clean(period, 60), url, tags: tags.slice(0, 12), posted: ymd(pick(o, ['creatPnttm'])) });
     });
@@ -96,13 +126,14 @@ async function fetchKstartup(meta) {
   for (let page = 1; page <= 30; page++) {
     if (page > 1) { js = await getJSON(`${url}?${qs(page)}`); const e = goErr(js); if (e) throw new Error('공공데이터포털 오류: ' + e); }
     const arr = asArr(js.data || js.response?.body?.items?.item || js.response?.body?.items);
-    if (page === 1) { meta.keys = arr[0] ? Object.keys(arr[0]) : []; meta.total = Number(js.totalCount ?? js.matchCount) || null; }
+    if (page === 1) { meta.keys = arr[0] ? Object.keys(arr[0]) : []; meta.total = Number(js.matchCount ?? js.totalCount) || null; }
     arr.forEach((o) => {
       const reg = pick(o, ['supt_regin']);
       out.push({ id: 'k-' + pick(o, ['pbanc_sn', 'biz_pbanc_sn', 'id']), src: 'K-Startup', n: clean(pick(o, ['biz_pbanc_nm', 'pbanc_nm', 'intg_pbanc_biz_nm']), 200),
-        org: pick(o, ['pbanc_ntrp_nm', 'sprv_inst', 'biz_prch_dprt_nm']), exe: pick(o, ['biz_prch_dprt_nm', 'pbanc_ntrp_nm']),
+        org: clean(pick(o, ['pbanc_ntrp_nm', 'sprv_inst', 'biz_prch_dprt_nm']), 60), exe: clean(pick(o, ['sprv_inst', 'biz_prch_dprt_nm']), 60),
         sum: clean(pick(o, ['pbanc_ctnt', 'biz_pbanc_ctnt']), 180), field: pick(o, ['supt_biz_clsfc']), sub: '',
-        target: clean(pick(o, ['aply_trgt_ctnt', 'aply_trgt']), 80), reg: regionsOf(reg), start: ymd(pick(o, ['pbanc_rcpt_bgng_dt'])), end: ymd(pick(o, ['pbanc_rcpt_end_dt'])),
+        target: clean(pick(o, ['aply_trgt_ctnt', 'aply_trgt']), 80),
+        reg: ksRegion(reg, pick(o, ['pbanc_ntrp_nm']) + ' ' + pick(o, ['sprv_inst']), pick(o, ['biz_pbanc_nm'])), start: ymd(pick(o, ['pbanc_rcpt_bgng_dt'])), end: ymd(pick(o, ['pbanc_rcpt_end_dt'])),
         always: false, period: '', url: pick(o, ['detl_pg_url', 'biz_aply_url', 'biz_gdnc_url']) || 'https://www.k-startup.go.kr',
         tags: [], enyy: pick(o, ['biz_enyy']), ageT: pick(o, ['biz_trgt_age']), posted: '' });
     });
