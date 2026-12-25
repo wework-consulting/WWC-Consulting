@@ -3,6 +3,7 @@
    site/notices.json 하나로 정리합니다. GitHub Actions가 매일 아침 실행합니다.
    - 인증키는 환경변수(BIZINFO_API_KEY, KSTARTUP_API_KEY)로만 받고, 파일이나 로그에 남기지 않습니다.
    - 한쪽 API가 실패하면 그쪽은 어제 받은 공고를 그대로 유지합니다. 둘 다 실패하면 파일을 바꾸지 않고 실패로 끝냅니다.
+   - 접속이 잠시 끊긴 경우에는 2분, 4분 뒤에 다시 시도합니다.
    - 응답 필드 이름이 바뀌어도 버티도록 후보 이름을 차례로 찾고, 실제로 받은 필드 이름을 meta에 기록합니다. */
 import { readFile, writeFile } from 'node:fs/promises';
 
@@ -12,10 +13,13 @@ const BIZ_URL = process.env.BIZINFO_URL || 'https://www.bizinfo.go.kr/uss/rss/bi
 const KS_BASE = process.env.KS_BASE || 'https://apis.data.go.kr/B552735/';
 const KS_URLS = process.env.KSTARTUP_URL ? [process.env.KSTARTUP_URL]
   : ['kisedKstartupService02/getAnnouncementInformation02', 'kisedKstartupService02/getAnnouncementInformation01', 'kisedKstartupService02/getAnnouncementInformation', 'kisedKstartupService01/getAnnouncementInformation01'].map((x) => KS_BASE + x);
-// 기업마당(공공데이터포털) 공고 조회: End Point는 /1421000/bizinfo. 기능 경로가 명세 본문에 없어 후보를 차례로 시험하고, 맞은 경로를 meta에 남깁니다.
+// 기업마당(공공데이터포털 「중소벤처기업부_중소기업 지원사업 공고 조회 서비스」) 공고 조회 주소
 const BIZGO_BASE = 'https://apis.data.go.kr/1421000/bizinfo';
-const BIZGO_URLS = process.env.BIZINFO_GO_URL ? [process.env.BIZINFO_GO_URL]
-  : ['/bizinfoApi', '/getBizinfoList', '/getBizinfo', '/getBizinfoApi', '/getPblancList', '/getSportBizList', '/getBizList', '/getList', '/list', ''].map((x) => BIZGO_BASE + x);
+const BIZGO_URLS = [process.env.BIZINFO_GO_URL || BIZGO_BASE + '/pblancBsnsService'];
+// 일시적인 접속 장애일 때 다시 받기까지 기다리는 시간(초). 두 번 더 시도합니다.
+const RETRY_WAITS = (process.env.RETRY_WAITS || '120,240').split(',').map(Number);
+const isTransient = (m) => /fetch failed|abort|terminated|ECONN|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|UND_ERR|socket|HTTP 5\d\d|HTTP 429/i.test(String(m));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const dec = (k) => { k = (k || '').trim(); if (k.includes('%')) { try { return decodeURIComponent(k); } catch (e) { /* 그대로 사용 */ } } return k; };
 // 공공데이터포털 인증키 하나로 기업마당(중기부 공고 조회 서비스)과 K-Startup을 모두 받습니다. 기업마당 자체 키는 선택입니다.
 const GO_KEY = dec(process.env.DATA_GO_KR_KEY);
@@ -63,12 +67,13 @@ async function getJSON(url, tries = 3) {
       try { return JSON.parse(text); } catch (e) { throw new Error('JSON 아님: ' + text.slice(0, 200)); }
     } catch (e) { last = e; await new Promise((r) => setTimeout(r, 2000 * (i + 1))); }
   }
-  throw new Error(hide(last && last.message || last));
+  const code = last?.cause?.code || last?.cause?.message;
+  throw new Error(hide((last && last.message || last) + (code ? ` (${code})` : '')));
 }
 
 /* 기업마당 */
 const asArr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
-function goErr(js) { const h = js?.response?.header || js?.header; if (h && h.resultCode && !['00', '0', '000'].includes(String(h.resultCode))) return `${h.resultCode} ${h.resultMsg || ''}`; if (js?.resultCode && !['00', '0'].includes(String(js.resultCode)) && js.errMsg) return `${js.resultCode} ${js.errMsg}`; return ''; }
+function goErr(js) { const g = js?.OpenAPI_ServiceResponse?.cmmMsgHeader; if (g) return `${g.returnReasonCode || ''} ${g.errMsg || ''} ${g.returnAuthMsg || ''}`.trim(); const h = js?.response?.header || js?.header; if (h && h.resultCode && !['00', '0', '000'].includes(String(h.resultCode))) return `${h.resultCode} ${h.resultMsg || ''}`; if (js?.resultCode && !['00', '0'].includes(String(js.resultCode)) && js.errMsg) return `${js.resultCode} ${js.errMsg}`; return ''; }
 async function fetchBizinfo(meta) {
   const viaGo = !!GO_KEY || !BIZ_KEY;
   if (!GO_KEY && !BIZ_KEY) throw new Error('DATA_GO_KR_KEY·BIZINFO_API_KEY 모두 없음');
@@ -80,8 +85,8 @@ async function fetchBizinfo(meta) {
   if (viaGo) {
     const tried = [];
     for (const u of BIZGO_URLS) {
-      try { const js = await getJSON(`${u}?${qs(1)}`, 1); const e = goErr(js); if (e) throw new Error(e); url = u; first = js; break; }
-      catch (e) { tried.push(`${u.replace(BIZGO_BASE, '') || '(기본)'}: ${hide(e.message).slice(0, 60)}`); if (/SERVICE_KEY|SERVICE_ACCESS|PERMISSION|LIMITED/.test(e.message)) throw e; }
+      try { const js = await getJSON(`${u}?${qs(1)}`, 2); const e = goErr(js); if (e) throw new Error(e); url = u; first = js; break; }
+      catch (e) { tried.push(`${u.replace(BIZGO_BASE, '') || '(기본)'}: ${hide(e.message).slice(0, 60)}`); throw e; }
     }
     meta.tried = tried;
     if (!url) throw new Error('기업마당 공고 조회 경로를 찾지 못함');
@@ -118,8 +123,8 @@ async function fetchKstartup(meta) {
   const qs = (page) => { const q = new URLSearchParams({ serviceKey: KS_KEY, page: String(page), perPage: String(PER), returnType: 'json' }); q.set('cond[rcrt_prgs_yn::EQ]', 'Y'); return q; };
   let url = null, firstErr = null, js = null;
   for (const u of KS_URLS) {
-    try { js = await getJSON(`${u}?${qs(1)}`, 1); const e = goErr(js); if (e) throw new Error('공공데이터포털 오류: ' + e); url = u; break; }
-    catch (e) { firstErr = firstErr || e; if (/SERVICE_KEY|인증|30 |LIMITED|22 /.test(e.message)) throw e; }
+    try { js = await getJSON(`${u}?${qs(1)}`, 2); const e = goErr(js); if (e) throw new Error('공공데이터포털 오류: ' + e); url = u; break; }
+    catch (e) { firstErr = firstErr || e; if (isTransient(e.message) || /SERVICE_KEY|인증|30 |LIMITED|22 /.test(e.message)) throw e; }
   }
   if (!url) throw firstErr || new Error('K-Startup 주소를 찾지 못함');
   meta.url = url.replace(KS_BASE, '');
@@ -150,14 +155,24 @@ async function main() {
   const meta = { 기업마당: { ok: false }, 'K-Startup': { ok: false } };
   const jobs = [['기업마당', fetchBizinfo], ['K-Startup', fetchKstartup]];
   const got = {};
-  for (const [name, fn] of jobs) {
-    try { got[name] = await fn(meta[name]); meta[name].ok = true; meta[name].count = got[name].length; }
-    catch (e) {
-      meta[name].error = hide(e.message || e);
-      got[name] = (prev.items || []).filter((x) => x.src === name);
-      meta[name].kept = got[name].length;
-      console.error(`[${name}] 실패 → 이전 공고 ${got[name].length}건 유지: ${meta[name].error}`);
+  let todo = jobs;
+  for (let round = 0; todo.length; round++) {
+    const again = [];
+    for (const [name, fn] of todo) {
+      const m = meta[name] = { ok: false };
+      try { got[name] = await fn(m); m.ok = true; m.count = got[name].length; }
+      catch (e) { m.error = hide(e.message || e); if (isTransient(m.error)) again.push([name, fn]); console.error(`[${name}] ${round + 1}번째 시도 실패: ${m.error}`); }
     }
+    if (!again.length || round >= RETRY_WAITS.length) break;
+    console.error(`일시적인 접속 장애로 보여 ${RETRY_WAITS[round]}초 뒤 다시 받습니다: ${again.map(([n]) => n).join(', ')}`);
+    await sleep(RETRY_WAITS[round] * 1000);
+    todo = again;
+  }
+  for (const [name] of jobs) {
+    if (meta[name].ok) continue;
+    got[name] = (prev.items || []).filter((x) => x.src === name);
+    meta[name].kept = got[name].length;
+    console.error(`[${name}] 실패 → 이전 공고 ${got[name].length}건 유지: ${meta[name].error}`);
   }
   if (!meta['기업마당'].ok && !meta['K-Startup'].ok) { console.error('두 API 모두 실패해 파일을 바꾸지 않습니다.'); process.exitCode = 1; return; }
 
